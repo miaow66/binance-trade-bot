@@ -182,3 +182,89 @@ If you plan to use real money, USE AT YOUR OWN RISK.
 Under no circumstances will I be held responsible or liable in any way for any
 claims, damages, losses, expenses, costs, or liabilities whatsoever, including,
 without limitation, any direct or indirect damages for loss of profits.
+
+---
+
+# BTC Signal Engine (Standalone)
+
+This repository now includes a standalone **BTC Signal Engine** that generates trade signals for FundedNext/prop environments. It runs on Windows as a Python script, uses Binance Spot **BTCUSDT** REST polling only, and emits a `signal.json` file plus optional Discord alerts. The engine **only evaluates closed candles** (5m/15m/1h). The latest closed candle is always `[-2]` from Binance REST klines (because `[-1]` may still be forming).
+
+## Requirements
+
+```shell
+pip install -r requirements.txt
+```
+
+New dependencies used by the signal engine:
+- `requests`
+- `PyYAML`
+- `pandas`
+- `numpy`
+
+## Files Produced
+
+- `signal_engine.py` – main engine + backtest mode
+- `config.yaml` – all parameters
+- `signal.json` – latest output (atomic replace)
+- `sample_signal.json` – example payload
+- `discord_message_example.txt` – example Discord message
+- `logs/` – daily rotated logs
+
+## Run (Live Signal Mode)
+
+```shell
+python signal_engine.py --config config.yaml
+```
+
+The engine polls Binance REST every `poll_interval_sec`. It **only emits when the 5m closeTime changes** to prevent duplicate alerts.
+
+## Backtest Mode
+
+```shell
+python signal_engine.py --config config.yaml --backtest
+```
+
+Backtest metrics (printed to logs):
+- **precision**: ratio of profitable trades to total trades.
+- **avg_R**: average R-multiple per trade (net of fee/slippage).
+- **trade_count**: total trades.
+- **DD hit count**: count of consecutive-loss or cumulative-loss threshold hits.
+
+Backtest rules are configurable under `backtest` in `config.yaml`.
+
+## Key Signal Logic Summary
+
+- **Trade time filter (KST)**: 18:00–21:00 only. Outside this window -> HOLD with `hold_reason=outside_trade_time`.
+- **ATR ratio filter (15m)**: `atr_ratio = ATR_now / ATR_20d_avg` (20d = 1920 15m candles).
+  - ON: 0.8–1.3
+  - OFF: <0.7 or >1.5 -> HOLD with `hold_reason=atr_ratio_off`
+  - Insufficient history -> HOLD with `hold_reason=insufficient_history_15m`
+- **ATR spike**: in last 30 minutes (2 candles), if `max(high-low) >= ATR_now * 1.8`, then HOLD with `hold_reason=atr_spike`.
+- **Direction (1h)**:
+  - LONG: close > EMA200 and EMA50 slope > 0
+  - SHORT: close < EMA200 and EMA50 slope < 0
+  - Otherwise FLAT
+- **5m pullback entry**:
+  - LONG candidate: prev close < EMA20 and current close > EMA20 (reclaim)
+  - SHORT candidate: prev close > EMA20 and current close < EMA20
+- **RSI filter** (block only):
+  - LONG blocked if RSI >= 80
+  - SHORT blocked if RSI <= 20
+- **Risk**:
+  - expected_rr fixed at 1.4
+  - risk_pct = 0.4, reduced to 0.3 if `atr_ratio > 1.2` or `atr_spike` is true
+
+## Timestamp Handling
+
+- Binance timestamps are UTC ms.
+- The engine converts them to **KST (Asia/Seoul)** using `zoneinfo`.
+- `ts` and `expire_at` in `signal.json` are emitted in **KST ISO8601**.
+
+## Failure Handling
+
+- Any REST/network error produces a safe HOLD with `hold_reason=data_fetch_error` and logs the failure.
+- Errors are also sent to Discord with a concise error summary.
+
+## Example Output
+
+See `sample_signal.json` and `discord_message_example.txt` in the repo root for examples.
