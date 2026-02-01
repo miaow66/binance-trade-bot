@@ -1,0 +1,8 @@
+Action: HOLD
+Entry Candidate: False
+Side: FLAT (FLAT)
+ATR Ratio 15m: 0.97
+ATR Spike: False
+Trade Time: False
+TTL Remaining: 120s
+Hold Reason: outside_trade_time

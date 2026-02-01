@@ -1,0 +1,17 @@
+{
+  "signal_id": "123e4567-e89b-12d3-a456-426614174000",
+  "symbol": "BTCUSD",
+  "action": "HOLD",
+  "side": "FLAT",
+  "entry_candidate": false,
+  "atr_ratio_15m": 0.97,
+  "atr_spike": false,
+  "structure_1h": "FLAT",
+  "is_trade_time": false,
+  "expected_rr": 1.4,
+  "risk_pct": 0.4,
+  "ts": "2024-01-01T18:05:00+09:00",
+  "expire_at": "2024-01-01T18:07:00+09:00",
+  "ttl_remaining": 120,
+  "hold_reason": "outside_trade_time"
+}
